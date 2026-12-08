@@ -26,14 +26,16 @@ def _extract_max_price(text: str) -> Optional[float]:
     return None
 
 
+
 def _detect_category(text: str) -> Optional[str]:
     low = text.lower()
+
+    if any(w in low for w in ("headphone", "earbud", "earphone", "anc", "aeropods", "studiobeats", "quietzen", "headset")):
+        return "headphones"
     if any(w in low for w in ("phone", "smartphone", "mobile", "voltphone", "novapixel", "foldedge")):
         return "phones"
     if any(w in low for w in ("laptop", "notebook", "macbook", "voltbook", "chronobook", "aeroblade", "thinkpulse", "gaming laptop")):
         return "laptops"
-    if any(w in low for w in ("headphone", "earbud", "earphone", "anc", "aeropods", "studiobeats", "quietzen", "headset")):
-        return "headphones"
     if any(w in low for w in ("charger", "adapter", "dock", "hub", "mouse", "keyboard", "monitor", "powerbank", "power bank", "accessory", "accessories")):
         return "accessories"
     return None
