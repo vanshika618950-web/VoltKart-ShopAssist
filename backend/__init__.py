@@ -1,0 +1,1 @@
+"""VoltKart ShopAssist backend package."""
