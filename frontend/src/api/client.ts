@@ -1,4 +1,5 @@
-const API_BASE = "";
+const API_BASE = "https://voltkart-shopassist.onrender.com";
+
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const headers: Record<string, string> = {
