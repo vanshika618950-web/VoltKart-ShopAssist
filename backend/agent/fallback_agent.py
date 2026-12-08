@@ -290,6 +290,19 @@ def run_fallback_turn(
 
         available = [p for p in products if p.get("in_stock")]
         candidates = available or products
+        
+        is_anc_request = any(
+            word in low for word in ("anc", "noise cancellation", "noise cancelling")
+        )
+
+        if is_anc_request:
+            active_anc_products = [
+                p for p in candidates
+                if "active" in str((p.get("specs") or {}).get("anc", "")).lower()
+            ]
+            if active_anc_products:
+                candidates = active_anc_products
+
 
         def ram_gb(product):
             specs = product.get("specs") or {}
