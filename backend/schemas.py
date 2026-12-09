@@ -9,7 +9,13 @@ class LoginRequest(BaseModel):
     email: str = Field(..., min_length=3, max_length=200)
     order_id: Optional[str] = Field(default=None, max_length=40)
     otp: Optional[str] = Field(default=None, max_length=12)
+    password: Optional[str] = Field(default=None, min_length=8, max_length=128)
 
+
+class RegisterRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=3, max_length=200)
+    password: str = Field(..., min_length=8, max_length=128)
 
 class CustomerSummary(BaseModel):
     id: int

@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import time
+import secrets
 from typing import Optional
 
 from fastapi import Depends, Header, HTTPException, status
@@ -144,4 +145,56 @@ def get_current_customer(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Customer account not found.",
         )
+    return customer
+def hash_password(password: str) -> str:
+    """Securely hash a customer password."""
+    salt = secrets.token_hex(16)
+    iterations = 310000
+    password_hash = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        bytes.fromhex(salt),
+        iterations,
+    ).hex()
+
+    return f"pbkdf2_sha256${iterations}${salt}${password_hash}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Verify a password against its stored hash."""
+    try:
+        algorithm, iterations, salt, expected_hash = stored_hash.split("$")
+        if algorithm != "pbkdf2_sha256":
+            return False
+
+        actual_hash = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            bytes.fromhex(salt),
+            int(iterations),
+        ).hex()
+
+        return hmac.compare_digest(actual_hash, expected_hash)
+    except (ValueError, TypeError):
+        return False
+
+
+def verify_customer_password(db: Session, email: str, password: str) -> Customer:
+    """Authenticate a registered customer using email and password."""
+    customer = db.query(Customer).filter(
+        Customer.email == email.strip().lower()
+    ).first()
+
+    if not customer or not customer.password_hash:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if not verify_password(password, customer.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
     return customer

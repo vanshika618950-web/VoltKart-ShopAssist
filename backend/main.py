@@ -12,12 +12,21 @@ from fastapi.staticfiles import StaticFiles
 from backend.api import admin_routes, auth_routes, chat_routes, customer_routes
 from backend.config import settings
 from backend.database import Base, SessionLocal, engine
+from sqlalchemy import inspect, text
 from backend.seed import seed_database
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    inspector = inspect(engine)
+    columns = [column["name"] for column in inspector.get_columns("customers")]
+
+    if "password_hash" not in columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE customers ADD COLUMN password_hash VARCHAR(255)")
+            )
     db = SessionLocal()
     try:
         seed_database(db)

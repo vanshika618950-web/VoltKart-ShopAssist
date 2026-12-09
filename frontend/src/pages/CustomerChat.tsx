@@ -42,12 +42,16 @@ export default function CustomerChat() {
   const [demoCustomers, setDemoCustomers] = useState<DemoCustomerOption[]>([]);
   const [llmMode, setLlmMode] = useState<string>("mock_fallback");
 
-  // Login form state
+  // Login and registration form state
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [nameInput, setNameInput] = useState("");
   const [emailInput, setEmailInput] = useState("alice.morgan@example.com");
+  const [passwordInput, setPasswordInput] = useState("");
   const [orderIdInput, setOrderIdInput] = useState("1001");
   const [otpInput, setOtpInput] = useState("");
   const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
+
 
   // Sidebar & chat state
   const [sidebarTab, setSidebarTab] = useState<"orders" | "tickets" | "history">("orders");
@@ -65,8 +69,8 @@ export default function CustomerChat() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api.health().then((h) => setLlmMode(h.llm_mode)).catch(() => {});
-    api.demoCustomers().then(setDemoCustomers).catch(() => {});
+    api.health().then((h) => setLlmMode(h.llm_mode)).catch(() => { });
+    api.demoCustomers().then(setDemoCustomers).catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -104,17 +108,19 @@ export default function CustomerChat() {
       // ignore sidebar refresh errors
     }
   };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
     setAuthLoading(true);
+
     try {
       const res = await api.login({
         email: emailInput,
-        order_id: orderIdInput || undefined,
-        otp: otpInput || undefined,
+        password: passwordInput || undefined,
+        order_id: passwordInput ? undefined : orderIdInput || undefined,
+        otp: passwordInput ? undefined : otpInput || undefined,
       });
+
       localStorage.setItem("voltkart_token", res.token);
       setToken(res.token);
       setCustomer(res.customer);
@@ -128,12 +134,42 @@ export default function CustomerChat() {
         },
       ]);
     } catch (err: any) {
-      setAuthError(err.message || "Verification failed");
+      setAuthError(err.message || "Login failed");
     } finally {
       setAuthLoading(false);
     }
   };
 
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+
+    try {
+      const res = await api.register({
+        name: nameInput,
+        email: emailInput,
+        password: passwordInput,
+      });
+
+      localStorage.setItem("voltkart_token", res.token);
+      setToken(res.token);
+      setCustomer(res.customer);
+      setActiveConvId(null);
+      setConvStatus("active");
+      setEscalatedTicketId(null);
+      setMessages([
+        {
+          role: "agent",
+          content: `Welcome to VoltKart, ${res.customer.name}! I'm ShopAssist, your AI support and sales assistant.`,
+        },
+      ]);
+    } catch (err: any) {
+      setAuthError(err.message || "Registration failed");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
   const handleLogout = () => {
     localStorage.removeItem("voltkart_token");
     setToken("");
@@ -229,112 +265,177 @@ export default function CustomerChat() {
     refreshSidebar(token);
   };
 
+
+
   // Verification Screen
   if (!customer) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-volt-900 flex flex-col">
-        <header className="px-6 py-4 flex items-center justify-between border-b border-white/10">
-          <div className="flex items-center gap-2.5 text-white">
-            <div className="w-9 h-9 rounded-xl bg-volt-600 flex items-center justify-center shadow-lg shadow-volt-600/30">
-              <Zap className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight">VoltKart</span>
-              <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-white/10 text-blue-200">ShopAssist AI</span>
-            </div>
-          </div>
+      <div className="min-h-screen flex flex-col bg-slate-50">
+        <header className="flex items-center justify-between border-b bg-white px-6 py-4">
+          <h1 className="text-xl font-bold text-slate-900">
+            VoltKart
+          </h1>
           <Link
             to="/admin"
-            className="text-xs font-medium px-3.5 py-2 rounded-lg bg-white/10 text-white hover:bg-white/20 transition"
+            className="text-sm font-medium text-blue-600 hover:underline"
           >
-            Admin Dashboard →
+            Admin Dashboard
           </Link>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 sm:p-8 space-y-5">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-volt-700 bg-volt-50 px-2.5 py-1 rounded-full mb-2">
-                <ShieldCheck className="w-3.5 h-3.5" /> Customer Verification
-              </div>
-              <h1 className="text-2xl font-bold text-slate-900">Sign in to VoltKart Support</h1>
-              <p className="text-sm text-slate-600 mt-1">
-                Verify your account with your email and any Order ID you own (or Demo OTP <code className="bg-slate-100 px-1.5 py-0.5 rounded font-semibold">123456</code>).
+        <main className="flex flex-1 items-center justify-center px-4 py-10">
+          <div className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-sm">
+            <div className="mb-6 text-center">
+              <h2 className="text-2xl font-bold text-slate-900">
+                {authMode === "register"
+                  ? "Create your VoltKart account"
+                  : "Welcome to VoltKart"}
+              </h2>
+              <p className="mt-2 text-sm text-slate-500">
+                {authMode === "register"
+                  ? "Register to access your support assistant."
+                  : "Sign in to access your support assistant."}
               </p>
             </div>
 
-            {demoCustomers.length > 0 && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                  Quick-Select Demo Customer (for Judges)
-                </label>
-                <select
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50"
-                  value={emailInput}
-                  onChange={(e) => {
-                    const found = demoCustomers.find((d) => d.email === e.target.value);
-                    setEmailInput(e.target.value);
-                    if (found?.sample_order_id) {
-                      setOrderIdInput(String(found.sample_order_id));
-                    }
-                  }}
-                >
-                  {demoCustomers.map((dc) => (
-                    <option key={dc.id} value={dc.email}>
-                      {dc.name} ({dc.tier.toUpperCase()}) — {dc.email} (Order #{dc.sample_order_id})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div className="mb-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("login");
+                  setAuthError("");
+                  setPasswordInput("");
+                }}
+                className={`rounded-md py-2 text-sm font-semibold ${authMode === "login"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-slate-500"
+                  }`}
+              >
+                Sign in
+              </button>
 
-            <form onSubmit={handleLogin} className="space-y-3.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("register");
+                  setAuthError("");
+                  setPasswordInput("");
+                }}
+                className={`rounded-md py-2 text-sm font-semibold ${authMode === "register"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-slate-500"
+                  }`}
+              >
+                Create account
+              </button>
+            </div>
+
+            <form
+              onSubmit={
+                authMode === "register" ? handleRegister : handleLogin
+              }
+              className="space-y-4"
+            >
+              {authMode === "register" && (
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    Full name
+                  </label>
+                  <input
+                    type="text"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    placeholder="Enter your full name"
+                    required
+                    minLength={2}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Email address
+                </label>
                 <input
                   type="email"
-                  required
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-volt-500 focus:outline-none"
+                  placeholder="you@example.com"
+                  required
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Owned Order ID</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 1001"
-                    value={orderIdInput}
-                    onChange={(e) => setOrderIdInput(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-volt-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Or Demo OTP</label>
-                  <input
-                    type="text"
-                    placeholder="123456"
-                    value={otpInput}
-                    onChange={(e) => setOtpInput(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-volt-500 focus:outline-none"
-                  />
-                </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder={
+                    authMode === "register"
+                      ? "Create a password (minimum 8 characters)"
+                      : "Enter your password"
+                  }
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
               </div>
 
-              {authError && (
-                <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                  {authError}
+              {authMode === "login" && (
+                <div className="rounded-lg border border-dashed border-slate-300 p-3">
+                  <p className="mb-3 text-sm font-semibold text-slate-700">
+                    Demo login (optional)
+                  </p>
+
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Demo Order ID
+                  </label>
+                  <input
+                    type="text"
+                    value={orderIdInput}
+                    onChange={(e) => setOrderIdInput(e.target.value)}
+                    placeholder="Enter demo order ID"
+                    className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Demo OTP
+                  </label>
+                  <input
+                    type="text"
+                    value={otpInput}
+                    onChange={(e) => setOtpInput(e.target.value)}
+                    placeholder="Enter demo OTP"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                  <p className="mt-2 text-xs text-slate-500">
+                    Leave the password empty to use demo verification.
+                  </p>
                 </div>
+              )}
+
+              {authError && (
+                <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+                  {authError}
+                </p>
               )}
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full py-2.5 rounded-xl bg-volt-600 text-white font-semibold text-sm hover:bg-volt-700 transition shadow-sm disabled:opacity-50"
+                className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
               >
-                {authLoading ? "Verifying..." : "Verify & Open Support Chat"}
+                {authLoading
+                  ? "Please wait..."
+                  : authMode === "register"
+                    ? "Create account"
+                    : "Sign in"}
               </button>
             </form>
           </div>
@@ -342,6 +443,7 @@ export default function CustomerChat() {
       </div>
     );
   }
+
 
   return (
     <div className="h-screen flex flex-col bg-slate-50">
@@ -403,11 +505,10 @@ export default function CustomerChat() {
               <button
                 key={tab}
                 onClick={() => setSidebarTab(tab)}
-                className={`py-2.5 border-b-2 transition ${
-                  sidebarTab === tab
+                className={`py-2.5 border-b-2 transition ${sidebarTab === tab
                     ? "border-volt-600 text-volt-700 bg-volt-50/50"
                     : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
+                  }`}
               >
                 {tab === "orders" ? `Orders (${orders.length})` : tab === "tickets" ? `Tickets (${tickets.length})` : `Chats (${conversations.length})`}
               </button>
@@ -456,11 +557,10 @@ export default function CustomerChat() {
                   <button
                     key={c.id}
                     onClick={() => loadConversation(c.id)}
-                    className={`w-full text-left border rounded-xl p-3 transition ${
-                      activeConvId === c.id
+                    className={`w-full text-left border rounded-xl p-3 transition ${activeConvId === c.id
                         ? "border-volt-500 bg-volt-50/60"
                         : "border-slate-200 hover:bg-slate-50"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-xs font-bold text-slate-900">Chat #{c.id}</span>
@@ -516,13 +616,12 @@ export default function CustomerChat() {
                 <div key={idx} className={`flex ${isCustomer ? "justify-end" : "justify-start"}`}>
                   <div className={`max-w-2xl space-y-2 ${isCustomer ? "items-end" : "items-start"} flex flex-col`}>
                     <div
-                      className={`rounded-2xl px-4 py-3 text-sm shadow-sm ${
-                        isCustomer
+                      className={`rounded-2xl px-4 py-3 text-sm shadow-sm ${isCustomer
                           ? "bg-volt-600 text-white rounded-br-sm"
                           : isHuman
-                          ? "bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-bl-sm"
-                          : "bg-white border border-slate-200 text-slate-800 rounded-bl-sm"
-                      }`}
+                            ? "bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-bl-sm"
+                            : "bg-white border border-slate-200 text-slate-800 rounded-bl-sm"
+                        }`}
                     >
                       {!isCustomer && (
                         <div className="flex items-center gap-1.5 text-[11px] font-semibold mb-1 text-slate-500">

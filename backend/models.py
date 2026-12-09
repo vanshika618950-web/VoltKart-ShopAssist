@@ -25,6 +25,7 @@ class Customer(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(120), nullable=False)
     email = Column(String(200), unique=True, nullable=False, index=True)
+    password_hash = Column(String(255), nullable=True)
     phone = Column(String(40), nullable=False)
     address = Column(String(300), nullable=False, default="")
     tier = Column(String(30), nullable=False, default="standard")  # standard | plus | vip

@@ -24,8 +24,19 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
 export const api = {
   health: () => request<{ status: string; llm_mode: string }>("/api/health"),
   demoCustomers: () => request<import("../types").DemoCustomerOption[]>("/api/auth/demo-customers"),
-  login: (payload: { email: string; order_id?: string; otp?: string }) =>
+  login: (payload: {
+    email: string;
+    order_id?: string;
+    otp?: string;
+    password?: string;
+  }) =>
     request<{ token: string; customer: import("../types").Customer }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  register: (payload: { name: string; email: string; password: string }) =>
+    request<{ token: string; customer: import("../types").Customer }>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
